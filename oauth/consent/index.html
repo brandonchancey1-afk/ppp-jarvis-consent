@@ -1,0 +1,25 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>JARVIS connector consent</title><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;background:#071318;color:#eaf4f8;font:16px/1.45 -apple-system,system-ui,sans-serif;padding:16px;max-width:560px}h1{font-size:20px}button,input{font:inherit;min-height:48px;border-radius:10px;border:1px solid #2a5463;background:#0f1d26;color:#eaf4f8;padding:0 12px;margin:6px 0;width:100%}button{cursor:pointer}.m{color:#b4c7d0;font-size:14px}.box{border:1px solid #2a5463;border-radius:12px;padding:12px;margin:12px 0}#msg{color:#ffcf85}</style></head><body>
+<h1>JARVIS connector: sign in and approve</h1><p class="m">Staging project only. This page never shows or stores your password; it goes straight to your Supabase Auth session in this browser.</p>
+<div id="msg" role="status" aria-live="polite">Loading...</div>
+<div id="login" class="box" hidden><label class="m" for="em">Owner email</label><input id="em" type="email" autocomplete="username"><label class="m" for="pw">Password</label><input id="pw" type="password" autocomplete="current-password"><button id="go" type="button">Sign in</button></div>
+<div id="consent" class="box" hidden><p><b id="cn">A client</b> asks to connect to JARVIS staging.</p><p class="m">What it can do: call one read-only tool that returns the staging quote feed metadata (bid key, supplier, received, revision, total, currency, status, review reason). Every read is checked by the database against the registered JARVIS owner. It cannot write, run SQL, or reach anything else.</p><p class="m">Redirect host: <b id="rh"></b></p><button id="ok" type="button">Approve read-only quote feed access</button><button id="no" type="button">Deny</button></div>
+<script type="module">
+import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/+esm';
+const URL_='https://kscvuiwnammpqgwfxyms.supabase.co',KEY='sb_publishable_Nfhs547Saz7uHrT38wngRw_Ah03eK49';
+const sb=(window.__sb)||createClient(URL_,KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+const $=i=>document.getElementById(i),id=new URLSearchParams(location.search).get('authorization_id');
+const say=t=>{$('msg').textContent=t};
+async function details(){say('Checking the request...');const {data,error}=await sb.auth.oauth.getAuthorizationDetails(id);
+ if(error||!data){say('This request is not valid or has expired. Start the connection again from Claude.');return}
+ if(!('authorization_id' in data)){location.href=data.redirect_url;return}
+ $('cn').textContent=(data.client&&data.client.name)||'An application';try{$('rh').textContent=new URL(data.redirect_uri).host}catch(e){$('rh').textContent='unknown'}
+ $('consent').hidden=false;say('Review and choose.');
+ $('ok').onclick=async()=>{const r=await sb.auth.oauth.approveAuthorization(id);if(r.error||!r.data){say('Approval failed.');return}location.href=r.data.redirect_url};
+ $('no').onclick=async()=>{const r=await sb.auth.oauth.denyAuthorization(id);if(r.error||!r.data){say('Denied locally.');return}location.href=r.data.redirect_url}}
+async function start(){if(!id){say('No authorization request. Start the connection from Claude.');return}
+ const {data:{user}}=await sb.auth.getUser();
+ if(!user){$('login').hidden=false;say('Sign in with the owner account.');$('go').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('em').value,password:$('pw').value});$('pw').value='';if(error){say('Sign-in failed.');return}$('login').hidden=true;details()};return}
+ details()}
+start();
+</script></body></html>
